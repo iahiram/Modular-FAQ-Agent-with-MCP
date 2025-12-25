@@ -1,4 +1,4 @@
-# 🤖 MCP FAQ Agent with Memory
+# 🤖 Modular FAQ Agent with MCP & Memory
 
 A modular, containerized FAQ assistant powered by **Ollama (Qwen 3)**, **Qdrant Vector Database**, and the **Model Context Protocol (MCP)**.
 
