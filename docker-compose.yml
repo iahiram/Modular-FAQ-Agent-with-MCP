@@ -1,0 +1,48 @@
+services:
+  ollama-qwen-cpu:
+    image: alpine/ollama:latest
+    container_name: ollama-qwen-cpu
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    dns:
+      - 8.8.8.8
+      - 8.8.4.4
+    environment:
+      - OLLAMA_HOST=0.0.0.0:11434
+    restart: unless-stopped
+    entrypoint: /bin/sh
+    command: -c "ollama serve & pid=$$! && sleep 10 && ollama pull qwen3:0.6b && ollama pull nomic-embed-text && wait $$pid"
+
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: qdrant
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - qdrant_storage:/qdrant/storage
+    restart: unless-stopped
+
+  faq-api:
+    image: mcp_faq_agent-faq-api
+    build: 
+      context: .
+      dockerfile: Dockerfile
+    container_name: faq-api
+    ports:
+      - "8000:8000"
+    environment:
+      - LLM_MODEL=qwen3:0.6b
+      - OLLAMA_URL=http://ollama-qwen-cpu:11434
+      - QDRANT_URL=http://qdrant:6333
+      - COLLECTION_NAME=company_faqs
+    depends_on:
+      - ollama-qwen-cpu
+      - qdrant
+    restart: unless-stopped
+
+volumes:
+  ollama_data:
+  qdrant_storage:

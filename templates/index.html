@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FAQ AI Assistant | Premium Support</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Outfit', sans-serif;
+            background: radial-gradient(circle at top right, #1e293b, #0f172a);
+            height: 100vh;
+            overflow: hidden;
+            color: #f8fafc;
+        }
+
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 24px;
+        }
+
+        .chat-container {
+            height: calc(100vh - 180px);
+        }
+
+        .scrollbar-hide::-webkit-scrollbar {
+            display: none;
+        }
+
+        .message-bubble {
+            max-width: 80%;
+            animation: fadeIn 0.3s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .gradient-text {
+            background: linear-gradient(135deg, #60a5fa, #c084fc);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .typing-indicator span {
+            width: 4px;
+            height: 4px;
+            background-color: #94a3b8;
+            display: inline-block;
+            border-radius: 50%;
+            margin: 0 2px;
+            animation: bounce 1.4s infinite ease-in-out both;
+        }
+
+        .typing-indicator span:nth-child(1) { animation-delay: -0.32s; }
+        .typing-indicator span:nth-child(2) { animation-delay: -0.16s; }
+
+        @keyframes bounce {
+            0%, 80%, 100% { transform: scale(0); }
+            40% { transform: scale(1.0); }
+        }
+
+        .tool-log {
+            font-family: 'Monaco', 'Consolas', monospace;
+            background: rgba(15, 23, 42, 0.5);
+            border-left: 2px solid #60a5fa;
+            font-size: 0.8rem;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center p-4">
+
+    <!-- Header -->
+    <div class="w-full max-w-4xl mb-6 flex items-center justify-between px-4">
+        <div class="flex items-center gap-3">
+            <div class="p-2 bg-blue-600/20 rounded-xl border border-blue-500/30">
+                <i data-lucide="bot" class="text-blue-400 w-8 h-8"></i>
+            </div>
+            <div>
+                <h1 class="text-2xl font-bold gradient-text">FAQ Assistant</h1>
+                <p class="text-xs text-slate-400 flex items-center gap-1">
+                    <span class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
+                    Powered by Qwen 3 & Qdrant
+                </p>
+            </div>
+        </div>
+        <button onclick="clearChat()" class="p-2 hover:bg-slate-800 rounded-lg transition-colors text-slate-400 hover:text-white">
+            <i data-lucide="refresh-cw" class="w-5 h-5"></i>
+        </button>
+    </div>
+
+    <!-- Main Chat UI -->
+    <div class="w-full max-w-4xl glass-panel relative flex flex-col">
+        
+        <!-- Messages Area -->
+        <div id="chat-messages" class="chat-container overflow-y-auto p-6 flex flex-col gap-6 scrollbar-hide">
+            <!-- Example Bot Message -->
+            <div class="flex flex-col gap-1 items-start">
+                <div class="message-bubble bg-slate-800 p-4 rounded-2xl rounded-tl-none border border-slate-700/50">
+                    <p class="text-sm">Hello! I'm your AI assistant. I can help you with company policies, benefits, and location details. How can I help you today?</p>
+                </div>
+                <span class="text-[10px] text-slate-500 ml-2">Just now</span>
+            </div>
+        </div>
+
+        <!-- Input Area -->
+        <div class="p-4 border-t border-slate-700/50 bg-slate-900/50 rounded-b-[24px]">
+            <form id="chat-form" class="flex gap-3">
+                <input 
+                    type="text" 
+                    id="user-input"
+                    placeholder="Ask about health insurance, PTO, or office location..." 
+                    class="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50 placeholder:text-slate-500"
+                    autocomplete="off"
+                >
+                <button type="submit" class="bg-blue-600 hover:bg-blue-500 transition-all text-white p-3 rounded-xl flex items-center justify-center shadow-lg shadow-blue-500/20">
+                    <i data-lucide="send" class="w-5 h-5"></i>
+                </button>
+            </form>
+        </div>
+
+        <!-- Typing Overlay (hidden) -->
+        <div id="status-display" class="absolute bottom-24 left-6 hidden">
+            <div class="typing-indicator flex items-center gap-2 bg-slate-800/80 backdrop-blur-md px-3 py-1.5 rounded-full border border-slate-700">
+                <span class="text-[10px] text-slate-400 mr-1" id="status-text">Assistant is thinking</span>
+                <span></span><span></span><span></span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        lucide.createIcons();
+        const chatForm = document.getElementById('chat-form');
+        const userInput = document.getElementById('user-input');
+        const chatMessages = document.getElementById('chat-messages');
+        const statusDisplay = document.getElementById('status-display');
+        const statusText = document.getElementById('status-text');
+        
+        let threadId = 'session_' + Math.random().toString(36).substring(7);
+
+        function addMessage(content, role, isTool = false) {
+            const wrapper = document.createElement('div');
+            wrapper.className = `flex flex-col gap-1 ${role === 'user' ? 'items-end' : 'items-start'}`;
+            
+            const messageDiv = document.createElement('div');
+            
+            if (isTool) {
+                messageDiv.className = "message-bubble tool-log p-3 rounded-xl text-blue-300 w-full";
+                messageDiv.innerHTML = `<div class="flex items-center gap-2 mb-1"><i data-lucide="search" class="w-3 h-3"></i><span class="text-[10px] font-semibold uppercase">Tool Execution</span></div><p class="text-[11px] whitespace-pre-wrap">${content}</p>`;
+            } else {
+                messageDiv.className = `message-bubble p-4 rounded-2xl border ${
+                    role === 'user' 
+                    ? 'bg-blue-600 border-blue-500 text-white rounded-tr-none' 
+                    : 'bg-slate-800 border-slate-700 text-slate-200 rounded-tl-none'
+                }`;
+                messageDiv.innerHTML = `<p class="text-sm">${content.replace(/\n/g, '<br>')}</p>`;
+            }
+            
+            wrapper.appendChild(messageDiv);
+            chatMessages.appendChild(wrapper);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+            lucide.createIcons();
+        }
+
+        async function handleSubmit(e) {
+            e.preventDefault();
+            const text = userInput.value.trim();
+            if (!text) return;
+
+            userInput.value = '';
+            addMessage(text, 'user');
+            
+            statusDisplay.classList.remove('hidden');
+            statusText.innerText = 'Assistant is thinking';
+
+            const url = `http://localhost:8000/chat?message=${encodeURIComponent(text)}&thread_id=${threadId}`;
+            const eventSource = new EventSource(url);
+            
+            let lastAiMessageId = null;
+            let currentAiContent = '';
+
+            eventSource.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                
+                if (data.error) {
+                    addMessage('Error: ' + data.error, 'assistant');
+                    eventSource.close();
+                    statusDisplay.classList.add('hidden');
+                    return;
+                }
+
+                if (data.type === 'tool') {
+                    addMessage(data.content, 'assistant', true);
+                    statusText.innerText = 'Processing result';
+                } else if (data.type === 'text') {
+                    statusDisplay.classList.add('hidden');
+                    // Simple logic for updates: if message content changes totally, we append a new one?
+                    // Actually, our backend streams full chunks for LangGraph stream_mode="values".
+                    // So we just update the content if it's AI.
+                    if (data.content !== currentAiContent) {
+                        currentAiContent = data.content;
+                        // To keep UI clean, we only show the final AI response or distinct thoughts
+                        // In "values" mode, the last message is the total accumulated state
+                    }
+                }
+            };
+
+            eventSource.onerror = (e) => {
+                // When finished or error
+                if (currentAiContent) {
+                    addMessage(currentAiContent, 'assistant');
+                }
+                eventSource.close();
+                statusDisplay.classList.add('hidden');
+                currentAiContent = '';
+            };
+        }
+
+        function clearChat() {
+            chatMessages.innerHTML = '';
+            addMessage("Hello! I'm your AI assistant. Chat cleared.", 'assistant');
+            threadId = 'session_' + Math.random().toString(36).substring(7);
+        }
+
+        chatForm.addEventListener('submit', handleSubmit);
+    </script>
+</body>
+</html>

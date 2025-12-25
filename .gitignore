@@ -1,0 +1,37 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+*$py.class
+*.pyc
+*.pyo
+build/
+dist/
+wheels/
+*.egg-info
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+env/
+
+# Environment variables (Sensitive)
+.env
+
+# Logs
+*.log
+
+# Docker
+# (Removed .dockerignore so it is tracked by Git)
+
+# Project specific
+curl.txt
+qdrant_storage/
+ollama_data/
+
+# OS specific
+.DS_Store
+Thumbs.db
